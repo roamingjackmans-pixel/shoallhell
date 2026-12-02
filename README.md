@@ -113,8 +113,10 @@ medals and a year of daily bests.
 
 ## FlashGames mode
 
-Shoallhell is in the rotation of **FlashGames** (josephjackman.com/games/flashgames/), the daily 15-minute speedrun:
-each day one game and 2–3 modifiers, the same seeded run for everyone. The contract is the FlashGames repo's
+Shoallhell is in the rotation of **FlashGames** (josephjackman.com/games/flashgames/), the daily speedrun:
+each day a 15-minute run and a 5-minute run, each one game with 2–3 modifiers and the same seeded run for everyone.
+A Shoallhell scenario takes several minutes, so its flash.json has `"limits": [900]`: it only gets the 15-minute run.
+The contract is the FlashGames repo's
 `docs/PROTOCOL.md`; its SDK is copied unchanged into `src/flash/flash-run.js` (+ `.d.ts`), and `public/flash.json`
 (served as `/games/shoallhell/flash.json`) lists the modifiers.
 

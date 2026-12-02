@@ -1,7 +1,7 @@
 // FlashGames mode: the page was opened with ?flash=… (see C:\dev\FlashGames\docs\PROTOCOL.md and flash-run.js). No
 // sign-in, hall, lobby or server, and nothing is read from or written to any save: the day's party plays the day's
-// chain of seeded scenarios (src/flash/run.ts) until the party falls or the 15 minutes are up. Winning a scenario
-// goes straight into the next one, a Depth deeper; the score keeps adding up.
+// chain of seeded scenarios (src/flash/run.ts) until the party falls or the time (15 or 5 minutes) is up. Winning a
+// scenario goes straight into the next one, a Depth deeper; the score keeps adding up.
 import { CLASSES } from '../data/classes';
 import { Match } from '../game/match';
 import type { CombatState } from '../game/types';
