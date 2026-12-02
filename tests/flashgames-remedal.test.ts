@@ -82,6 +82,8 @@ describe('FlashGames medals for days settled before the rule changed', () => {
       ['2026-11-21', 'silver'],
       ['2026-11-20', 'gold'],
     ]);
+    // a day from before two runs a day reads as a day with only a 15-minute run
+    expect(p.days[1]).toMatchObject({ date: '2026-11-20', place: 1, points: 10, long: { score: 100, game: 'dungeonjoe', place: 1, points: 10 } });
     // looking again (and after a restart) gives nothing more
     expect((await get('/fg/today', token)).stats.medals).toEqual({ gold: 1, silver: 1, bronze: 0 });
     await new Promise((res) => setTimeout(res, 800));

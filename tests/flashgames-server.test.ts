@@ -196,7 +196,7 @@ describe('FlashGames', () => {
   it('shows a year of daily bests to you and your friends', async () => {
     const p = await call('GET', `/fg/profile?user=${ids.bob}`, undefined, tok.ann);
     expect(p.status).toBe(200);
-    expect(p.data.days[0]).toMatchObject({ date: '2026-11-24', score: 800, place: 1, of: 2, medal: 'gold', game: 'dungeonjoe' });
+    expect(p.data.days[0]).toMatchObject({ date: '2026-11-24', points: 10, place: 1, of: 2, medal: 'gold', long: { score: 800, game: 'dungeonjoe', place: 1, points: 10 } });
     expect(p.data.stats.played).toBe(1);
     expect((await call('GET', `/fg/profile?user=${ids.cat}`, undefined, tok.bob)).status).toBe(403);
   });
@@ -213,5 +213,93 @@ describe('FlashGames', () => {
     const list = await call('GET', '/fg/admin/plans', undefined, undefined, ADMIN);
     expect(list.data.plans.map((p: { date: string }) => p.date)).toEqual(['2026-11-24', '2026-11-25', '2026-11-27']);
     expect(list.data.plans[0].players).toBe(4);
+    expect(list.data.plans[0].events[0]).toMatchObject({ id: 'long', game: 'dungeonjoe', players: 4 });
+  });
+
+  it('plays two runs a day: a 15-minute and a 5-minute one, each with its own board and clock', async () => {
+    const long = { ...plan('2026-11-28'), id: 'long', seed: 1111 };
+    const short = { ...plan('2026-11-28', 'nixies'), id: 'short', title: 'The short one', seed: 2222 };
+    // only the 15-minute run is up at first, and ann starts it
+    expect((await call('PUT', '/fg/admin/plans', { plans: [{ date: '2026-11-28', events: [long] }] }, undefined, ADMIN)).data.stored).toEqual(['2026-11-28']);
+    await at('2026-11-28', 10);
+    const first = await call('POST', '/fg/runs', { ev: 'long' }, tok.ann);
+    expect(JSON.parse(Buffer.from(first.data.flash, 'base64url').toString('utf8')).seed).toBe(1111);
+    expect((await call('POST', '/fg/runs', { ev: 'short' }, tok.ann)).status).toBe(404);
+    // a run people have started can't change; a 5-minute run can still be added (the started one keeps its seed)
+    const changed = await call('PUT', '/fg/admin/plans', { plans: [{ date: '2026-11-28', events: [{ ...long, mods: [long.mods[0]] }, short] }] }, undefined, ADMIN);
+    expect(changed.data.refused[0].error).toMatch(/already played today’s long run/);
+    const added = await call('PUT', '/fg/admin/plans', { plans: [{ date: '2026-11-28', events: [short, { ...long, seed: 9999 }] }] }, undefined, ADMIN);
+    expect(added.data.stored).toEqual(['2026-11-28']);
+    const t = await call('GET', '/fg/today');
+    expect(t.data.plan.events.map((e: { id: string; limit: number; game: { id: string } }) => [e.id, e.limit, e.game.id])).toEqual([
+      ['long', 900, 'dungeonjoe'],
+      ['short', 300, 'nixies'],
+    ]);
+    expect(t.data.plan.events[1].points).toEqual([5, 2, 1]);
+    expect(t.data.plan.events[1].seed).toBeUndefined();
+
+    const play = async (n: string, ev: string, score: number, final = true): Promise<string> => {
+      const r = await call('POST', '/fg/runs', { ev }, tok[n]);
+      expect(r.data.limit).toBe(ev === 'long' ? 900 : 300);
+      expect(JSON.parse(Buffer.from(r.data.flash, 'base64url').toString('utf8'))).toMatchObject({ seed: ev === 'long' ? 1111 : 2222, limit: r.data.limit });
+      expect((await call('POST', `/fg/runs/${r.data.run}/go`, {}, tok[n])).status).toBe(200);
+      expect((await call('POST', `/fg/runs/${r.data.run}/score`, { score, detail: `${n} ${ev}`, final }, tok[n])).data.best).toBeGreaterThanOrEqual(score);
+      return r.data.run;
+    };
+    // the owner's example: ann is 2nd in the 15-minute run and 1st in the 5-minute one (7 + 5 = 12 points); bob is
+    // 1st and 2nd (10 + 2 = 12). Equal points: bob's better 15-minute place makes him 1st for the day.
+    await play('ann', 'long', 400);
+    await play('bob', 'long', 900);
+    await play('cat', 'long', 100);
+    await play('ann', 'short', 300);
+    await play('bob', 'short', 200);
+    await play('cat', 'short', 50);
+    const a = await call('GET', '/fg/today', undefined, tok.ann);
+    expect(a.data.standings.map((r: any) => [r.name, r.points, r.place, r.long?.place, r.short?.place])).toEqual([
+      ['bob', 12, 1, 1, 2],
+      ['ann', 12, 2, 2, 1],
+      ['cat', 4, 3, 3, 3],
+    ]);
+    expect(a.data.me.events.short).toMatchObject({ best: 300, runs: 1 });
+    expect(a.data.me.events.long).toMatchObject({ best: 400 });
+    expect(a.data.players).toBe(3);
+
+    // each run has its own clock: 7 minutes in, the 5-minute run is over and the 15-minute one isn't
+    const catShort = await play('cat', 'short', 10, false);
+    const catLong = await play('cat', 'long', 10, false);
+    await at('2026-11-28', 10, 7);
+    expect((await call('POST', `/fg/runs/${catShort}/score`, { score: 20 }, tok.cat)).status).toBe(410);
+    expect((await call('POST', `/fg/runs/${catLong}/score`, { score: 20 }, tok.cat)).status).toBe(200);
+  });
+
+  it('settles a two-run day by points, equal points going to the better 15-minute place', async () => {
+    await at('2026-11-29', 1);
+    const ann = await call('GET', '/fg/today', undefined, tok.ann);
+    expect(ann.data.yesterday.standings.map((r: any) => [r.name, r.points, r.place, r.medal])).toEqual([
+      ['bob', 12, 1, 'gold'],
+      ['ann', 12, 2, 'silver'],
+      ['cat', 4, 3, 'bronze'],
+    ]);
+    expect(ann.data.stats.medals).toEqual({ gold: 0, silver: 2, bronze: 0 });
+    // bob's circle is bob and ann: the same tie, his. cat's is cat and ann: ann 10 + 5, cat 7 + 2.
+    expect((await call('GET', '/fg/today', undefined, tok.bob)).data.stats.medals).toEqual({ gold: 2, silver: 0, bronze: 0 });
+    expect((await call('GET', '/fg/today', undefined, tok.cat)).data.stats.medals).toEqual({ gold: 0, silver: 2, bronze: 0 });
+    const p = await call('GET', '/fg/profile', undefined, tok.ann);
+    expect(p.data.days[0]).toMatchObject({
+      date: '2026-11-28',
+      points: 12,
+      place: 2,
+      of: 3,
+      medal: 'silver',
+      long: { score: 400, game: 'dungeonjoe', place: 2, points: 7 },
+      short: { score: 300, game: 'nixies', title: 'The short one', place: 1, points: 5 },
+    });
+    expect(p.data.stats.played).toBe(2);
+    const day = await call('GET', '/fg/day?date=2026-11-28', undefined, tok.cat);
+    expect(day.data.standings.map((r: any) => [r.name, r.points, r.medal])).toEqual([
+      ['ann', 15, 'gold'],
+      ['cat', 9, 'silver'],
+    ]);
+    expect(day.data.plan.events.map((e: { id: string }) => e.id)).toEqual(['long', 'short']);
   });
 });
