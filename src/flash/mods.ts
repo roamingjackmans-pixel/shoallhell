@@ -44,8 +44,8 @@ export const FLASH_META = {
     '100 per monster killed (Elites 200, bosses 1,000), 150 per door opened, 10 per gold picked up. Every scenario won adds 1,000 × its Depth, 50 per round under 12, and 10 per HP and 20 per card your standing heroes have left. Then the next scenario starts at once.',
   maxScore: 1000000,
   pick: [2, 3] as [number, number],
-  /** run lengths it can play (FlashGames PROTOCOL.md): a scenario takes several minutes, so never the 5-minute run */
-  limits: [900],
+  // no `limits`: Shoallhell plays the 15- and the 5-minute run. A scenario takes several minutes, so a 5-minute run
+  // may not win one; the owner is fine with that (2026-12-02), and kills and doors still score.
 };
 
 /** flash.json, as public/flash.json must read. */

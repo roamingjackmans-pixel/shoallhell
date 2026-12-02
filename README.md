@@ -115,7 +115,8 @@ boards with points for each run's top three, medals and a year of days.
 
 Shoallhell is in the rotation of **FlashGames** (josephjackman.com/games/flashgames/), the daily speedrun:
 each day a 15-minute run and a 5-minute run, each one game with 2–3 modifiers and the same seeded run for everyone.
-A Shoallhell scenario takes several minutes, so its flash.json has `"limits": [900]`: it only gets the 15-minute run.
+Shoallhell can get either. A scenario takes several minutes, so a 5-minute run may not win one, and that's fine
+(kills, doors and gold still score).
 The contract is the FlashGames repo's
 `docs/PROTOCOL.md`; its SDK is copied unchanged into `src/flash/flash-run.js` (+ `.d.ts`), and `public/flash.json`
 (served as `/games/shoallhell/flash.json`) lists the modifiers.
