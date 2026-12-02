@@ -107,9 +107,9 @@ The same accounts, friends, presence, invites and lobby relay serve **Smash Your
 that shows you and your friends) and **She's A Keeper** (game id `sak`, saves at `/api/sak/*`, plus the Daily Catch
 board at `/api/sak/daily`; its co-op uses the same host/guest relay). Their pages live in their own repos; their
 server side ships with this one
-(`fly deploy`). So do the **FlashGames** boards (`server/flashgames.js`, at `/api/fg/*`): the day's plan (uploaded
-with the `FG_ADMIN_TOKEN` key from the owner's PC), runs and their 15-minute clock, you-and-your-friends boards,
-medals and a year of daily bests.
+(`fly deploy`). So do the **FlashGames** boards (`server/flashgames.js`, at `/api/fg/*`): the day's plan (two runs, 15 and
+5 minutes, uploaded with the `FG_ADMIN_TOKEN` key from the owner's PC), runs and their clocks, you-and-your-friends
+boards with points for each run's top three, medals and a year of days.
 
 ## FlashGames mode
 
