@@ -1,5 +1,5 @@
 // FlashGames (josephjackman.com/games/flashgames/): every day two speedruns of the owner's games, each with a few
-// crazy modifiers: a 15-minute run ("long") and a 5-minute run ("short"), usually different games. Same accounts and
+// crazy modifiers: a 15-minute run ("long") and a 5-minute run ("short"), always different games. Same accounts and
 // friends as Shoallhell.
 //
 // The days are planned on the owner's PC (a Claude task every Monday writes the next week) and uploaded with the
@@ -193,6 +193,9 @@ export function cleanPlan(raw) {
     if (r.error) return { error: `${id} run: ${r.error}` };
     events.push(r.event);
   }
+  // the day's runs are always different games (owner, 2026-12-02)
+  const games = events.map((e) => e.game.id.toLowerCase());
+  if (new Set(games).size !== games.length) return { error: 'The day’s runs must be different games.' };
   events.sort((a, z) => EVENT_IDS.indexOf(a.id) - EVENT_IDS.indexOf(z.id));
   return { plan: { date, events } };
 }

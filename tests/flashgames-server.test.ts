@@ -225,6 +225,10 @@ describe('FlashGames', () => {
     const first = await call('POST', '/fg/runs', { ev: 'long' }, tok.ann);
     expect(JSON.parse(Buffer.from(first.data.flash, 'base64url').toString('utf8')).seed).toBe(1111);
     expect((await call('POST', '/fg/runs', { ev: 'short' }, tok.ann)).status).toBe(404);
+    // the two runs are never the same game
+    const twins = await call('PUT', '/fg/admin/plans', { plans: [{ date: '2026-11-28', events: [long, { ...long, id: 'short' }] }] }, undefined, ADMIN);
+    expect(twins.data.stored).toEqual([]);
+    expect(twins.data.refused[0].error).toMatch(/different games/);
     // a run people have started can't change; a 5-minute run can still be added (the started one keeps its seed)
     const changed = await call('PUT', '/fg/admin/plans', { plans: [{ date: '2026-11-28', events: [{ ...long, mods: [long.mods[0]] }, short] }] }, undefined, ADMIN);
     expect(changed.data.refused[0].error).toMatch(/already played today’s long run/);
