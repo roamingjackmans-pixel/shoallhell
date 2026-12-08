@@ -21,7 +21,7 @@ import { mountReset } from './reset.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3031);
 const BASE = '/games/shoallhell';
-const ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://josephjackman.com,https://www.josephjackman.com,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:5177,http://127.0.0.1:5177,http://localhost:5178,http://127.0.0.1:5178,http://localhost:5180,http://127.0.0.1:5180,http://localhost:4180,http://127.0.0.1:4180,http://localhost:5186,http://127.0.0.1:5186,http://localhost:4186,http://127.0.0.1:4186,http://localhost:5190,http://127.0.0.1:5190,http://localhost:4190,http://127.0.0.1:4190')
+const ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://josephjackman.com,https://www.josephjackman.com,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:5177,http://127.0.0.1:5177,http://localhost:5178,http://127.0.0.1:5178,http://localhost:5180,http://127.0.0.1:5180,http://localhost:4180,http://127.0.0.1:4180,http://localhost:5186,http://127.0.0.1:5186,http://localhost:4186,http://127.0.0.1:4186,http://localhost:5190,http://127.0.0.1:5190,http://localhost:4190,http://127.0.0.1:4190,http://localhost:5192,http://127.0.0.1:5192,http://localhost:4192,http://127.0.0.1:4192')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -57,9 +57,11 @@ const sakProfileName = (id) => `profiles/sak/${id}.json`;
 const slProfileName = (id) => `profiles/sl/${id}.json`;
 // Nixies (josephjackman.com/games/nixies/) too: its own save; trades and friend battles use the lobby relay below.
 const nxProfileName = (id) => `profiles/nx/${id}.json`;
+// Smash Smash Xtreme (josephjackman.com/games/SmashSmashXtreme/) too: its own save; online races use the room relay.
+const sxProfileName = (id) => `profiles/sx/${id}.json`;
 /** the games that use this server; sockets say which one they are (handshake auth.game) */
-const GAMES = new Set(['shoallhell', 'syb', 'bd', 'sak', 'rt', 'sl', 'nx']);
-const GAME_NAMES = { shoallhell: 'Shoallhell', syb: 'Smash Your Bros', bd: "Baker's Dozen", sak: "She's A Keeper", rt: 'Relentless Tear', sl: 'Scaredy Loafs', nx: 'Nixies' };
+const GAMES = new Set(['shoallhell', 'syb', 'bd', 'sak', 'rt', 'sl', 'nx', 'sx']);
+const GAME_NAMES = { shoallhell: 'Shoallhell', syb: 'Smash Your Bros', bd: "Baker's Dozen", sak: "She's A Keeper", rt: 'Relentless Tear', sl: 'Scaredy Loafs', nx: 'Nixies', sx: 'Smash Smash Xtreme' };
 
 api.get('/ping', (_req, res) => res.json({ ok: true, name: 'shoallhell' }));
 
@@ -222,6 +224,23 @@ api.put('/nx/profile', requireUser, (req, res) => {
   if (typeof rev === 'number' && doc.profile && rev !== doc.rev) return res.status(409).json({ error: 'Your save changed on another device.', rev: doc.rev, profile: doc.profile, savedAt: doc.savedAt || 0 });
   const next = { rev: doc.rev + 1, profile, savedAt: Date.now() };
   put(nxProfileName(req.user.id), next);
+  res.json({ rev: next.rev, savedAt: next.savedAt });
+});
+
+// Smash Smash Xtreme: its own save, same revision check.
+api.get('/sx/me', requireUser, (req, res) => {
+  const doc = load(sxProfileName(req.user.id), { rev: 0, profile: null, savedAt: 0 });
+  res.json({ user: publicUser(req.user), profile: doc.profile, rev: doc.rev, savedAt: doc.savedAt || 0 });
+});
+
+api.put('/sx/profile', requireUser, (req, res) => {
+  const { profile, rev } = req.body || {};
+  if (!profile || typeof profile !== 'object') return res.status(400).json({ error: 'No profile.' });
+  if (JSON.stringify(profile).length > MAX_PROFILE) return res.status(413).json({ error: 'Save is too large.' });
+  const doc = load(sxProfileName(req.user.id), { rev: 0, profile: null, savedAt: 0 });
+  if (typeof rev === 'number' && doc.profile && rev !== doc.rev) return res.status(409).json({ error: 'Your save changed on another device.', rev: doc.rev, profile: doc.profile, savedAt: doc.savedAt || 0 });
+  const next = { rev: doc.rev + 1, profile, savedAt: Date.now() };
+  put(sxProfileName(req.user.id), next);
   res.json({ rev: next.rev, savedAt: next.savedAt });
 });
 
