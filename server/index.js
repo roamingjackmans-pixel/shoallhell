@@ -57,11 +57,11 @@ const sakProfileName = (id) => `profiles/sak/${id}.json`;
 const slProfileName = (id) => `profiles/sl/${id}.json`;
 // Nixies (josephjackman.com/games/nixies/) too: its own save; trades and friend battles use the lobby relay below.
 const nxProfileName = (id) => `profiles/nx/${id}.json`;
-// Smash Smash Xtreme (josephjackman.com/games/SmashSmashXtreme/) too: its own save; online races use the room relay.
+// Ski Snowboard Xtreme (josephjackman.com/games/SkiSnowboardXtreme/) too: its own save; online races use the room relay.
 const sxProfileName = (id) => `profiles/sx/${id}.json`;
 /** the games that use this server; sockets say which one they are (handshake auth.game) */
 const GAMES = new Set(['shoallhell', 'syb', 'bd', 'sak', 'rt', 'sl', 'nx', 'sx']);
-const GAME_NAMES = { shoallhell: 'Shoallhell', syb: 'Smash Your Bros', bd: "Baker's Dozen", sak: "She's A Keeper", rt: 'Relentless Tear', sl: 'Scaredy Loafs', nx: 'Nixies', sx: 'Smash Smash Xtreme' };
+const GAME_NAMES = { shoallhell: 'Shoallhell', syb: 'Smash Your Bros', bd: "Baker's Dozen", sak: "She's A Keeper", rt: 'Relentless Tear', sl: 'Scaredy Loafs', nx: 'Nixies', sx: 'Ski Snowboard Xtreme' };
 
 api.get('/ping', (_req, res) => res.json({ ok: true, name: 'shoallhell' }));
 
@@ -227,7 +227,7 @@ api.put('/nx/profile', requireUser, (req, res) => {
   res.json({ rev: next.rev, savedAt: next.savedAt });
 });
 
-// Smash Smash Xtreme: its own save, same revision check.
+// Ski Snowboard Xtreme: its own save, same revision check.
 api.get('/sx/me', requireUser, (req, res) => {
   const doc = load(sxProfileName(req.user.id), { rev: 0, profile: null, savedAt: 0 });
   res.json({ user: publicUser(req.user), profile: doc.profile, rev: doc.rev, savedAt: doc.savedAt || 0 });
