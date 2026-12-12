@@ -21,7 +21,7 @@ import { mountReset } from './reset.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3031);
 const BASE = '/games/shoallhell';
-const ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://josephjackman.com,https://www.josephjackman.com,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:5177,http://127.0.0.1:5177,http://localhost:5178,http://127.0.0.1:5178,http://localhost:5180,http://127.0.0.1:5180,http://localhost:4180,http://127.0.0.1:4180,http://localhost:5186,http://127.0.0.1:5186,http://localhost:4186,http://127.0.0.1:4186,http://localhost:5190,http://127.0.0.1:5190,http://localhost:4190,http://127.0.0.1:4190,http://localhost:5192,http://127.0.0.1:5192,http://localhost:4192,http://127.0.0.1:4192')
+const ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://josephjackman.com,https://www.josephjackman.com,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:5177,http://127.0.0.1:5177,http://localhost:5178,http://127.0.0.1:5178,http://localhost:5180,http://127.0.0.1:5180,http://localhost:4180,http://127.0.0.1:4180,http://localhost:5186,http://127.0.0.1:5186,http://localhost:4186,http://127.0.0.1:4186,http://localhost:5190,http://127.0.0.1:5190,http://localhost:4190,http://127.0.0.1:4190,http://localhost:5192,http://127.0.0.1:5192,http://localhost:4192,http://127.0.0.1:4192,http://localhost:5194,http://127.0.0.1:5194,http://localhost:4194,http://127.0.0.1:4194')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -59,9 +59,11 @@ const slProfileName = (id) => `profiles/sl/${id}.json`;
 const nxProfileName = (id) => `profiles/nx/${id}.json`;
 // Ski Snowboard Xtreme (josephjackman.com/games/SkiSnowboardXtreme/) too: its own save; online races use the room relay.
 const sxProfileName = (id) => `profiles/sx/${id}.json`;
+// Wander Lands, josephjackman.com/games/wanderlands/: its own save (avatar, settings, stats); online tables use the room relay.
+const wlProfileName = (id) => `profiles/wl/${id}.json`;
 /** the games that use this server; sockets say which one they are (handshake auth.game) */
-const GAMES = new Set(['shoallhell', 'syb', 'bd', 'sak', 'rt', 'sl', 'nx', 'sx']);
-const GAME_NAMES = { shoallhell: 'Shoallhell', syb: 'Smash Your Bros', bd: "Baker's Dozen", sak: "She's A Keeper", rt: 'Relentless Tear', sl: 'Scaredy Loafs', nx: 'Nixies', sx: 'Ski Snowboard Xtreme' };
+const GAMES = new Set(['shoallhell', 'syb', 'bd', 'sak', 'rt', 'sl', 'nx', 'sx', 'wl']);
+const GAME_NAMES = { shoallhell: 'Shoallhell', syb: 'Smash Your Bros', bd: "Baker's Dozen", sak: "She's A Keeper", rt: 'Relentless Tear', sl: 'Scaredy Loafs', nx: 'Nixies', sx: 'Ski Snowboard Xtreme', wl: 'Wander Lands' };
 
 api.get('/ping', (_req, res) => res.json({ ok: true, name: 'shoallhell' }));
 
@@ -244,7 +246,24 @@ api.put('/sx/profile', requireUser, (req, res) => {
   res.json({ rev: next.rev, savedAt: next.savedAt });
 });
 
-const sakDailyName = (date) => `sak/daily/${date}.json`;
+// Wander Lands: its own save, same revision check, with savedAt so a device that played offline can tell which is newer.
+api.get('/wl/me', requireUser, (req, res) => {
+  const doc = load(wlProfileName(req.user.id), { rev: 0, profile: null, savedAt: 0 });
+  res.json({ user: publicUser(req.user), profile: doc.profile, rev: doc.rev, savedAt: doc.savedAt || 0 });
+});
+
+api.put('/wl/profile', requireUser, (req, res) => {
+  const { profile, rev } = req.body || {};
+  if (!profile || typeof profile !== 'object') return res.status(400).json({ error: 'No profile.' });
+  if (JSON.stringify(profile).length > MAX_PROFILE) return res.status(413).json({ error: 'Save is too large.' });
+  const doc = load(wlProfileName(req.user.id), { rev: 0, profile: null, savedAt: 0 });
+  if (typeof rev === 'number' && doc.profile && rev !== doc.rev) return res.status(409).json({ error: 'Your save changed on another device.', rev: doc.rev, profile: doc.profile, savedAt: doc.savedAt || 0 });
+  const next = { rev: doc.rev + 1, profile, savedAt: Date.now() };
+  put(wlProfileName(req.user.id), next);
+  res.json({ rev: next.rev, savedAt: next.savedAt });
+});
+
+const sakDailyName =(date) => `sak/daily/${date}.json`;
 api.get('/sak/daily', requireUser, (req, res) => {
   const date = String(req.query.date || '');
   if (!DAY.test(date)) return res.status(400).json({ error: 'Bad date.' });
