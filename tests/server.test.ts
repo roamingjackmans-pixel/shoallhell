@@ -178,6 +178,38 @@ describe('server', () => {
     expect(sak.profile).toBeNull();
   });
 
+  it('Clicker Battle: its own save with a revision check, and 1v1 rooms that seat only two', async () => {
+    const up = await post('/signup', { email: `cb${Date.now()}@test.dev`, password: 'password123', name: 'Platy' });
+    const tok = up.data.token as string;
+    expect((await fetch(`${BASE}/api/cb/me`)).status).toBe(401);
+    const empty = await fetch(`${BASE}/api/cb/me`, { headers: { Authorization: `Bearer ${tok}` } }).then((r) => r.json());
+    expect(empty.profile).toBeNull();
+    expect(empty.rev).toBe(0);
+    const saved = await post('/cb/profile', { profile: { wins: 1 }, rev: 0 }, tok, 'PUT');
+    expect(saved.status).toBe(200);
+    expect(saved.data.rev).toBe(1);
+    expect(saved.data.savedAt).toBeGreaterThan(0);
+    const stale = await post('/cb/profile', { profile: { wins: 0 }, rev: 0 }, tok, 'PUT');
+    expect(stale.status).toBe(409);
+    expect(stale.data.profile).toEqual({ wins: 1 });
+    const sl = await fetch(`${BASE}/api/sl/me`, { headers: { Authorization: `Bearer ${tok}` } }).then((r) => r.json());
+    expect(sl.profile).toBeNull();
+    // a race room takes the host and one rival; a third player is turned away
+    const host = await connect(tokA, 'cb');
+    const room = await new Promise<{ code: string; game: string }>((res) => host.emit('host:create', { chars: [] }, (r: { room: { code: string; game: string } }) => res(r.room)));
+    expect(room.game).toBe('cb');
+    const rival = await connect(tokB, 'cb');
+    const joined = await new Promise<{ ok?: boolean }>((res) => rival.emit('room:join', { code: room.code, chars: [] }, res));
+    expect(joined.ok).toBe(true);
+    const third = await connect(tok, 'cb');
+    const full = await new Promise<{ error?: string }>((res) => third.emit('room:join', { code: room.code, chars: [] }, res));
+    expect(full.error).toBe('That game is full (two players).');
+    host.emit('room:leave');
+    host.disconnect();
+    rival.disconnect();
+    third.disconnect();
+  });
+
   it('Smash Your Bros: separate save, game-tagged lobbies, input relay and WebRTC signalling', async () => {
     // its own save, same account
     const empty = await fetch(`${BASE}/api/syb/me`, { headers: { Authorization: `Bearer ${tokA}` } }).then((r) => r.json());

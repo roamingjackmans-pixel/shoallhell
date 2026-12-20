@@ -21,7 +21,7 @@ import { mountReset } from './reset.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3031);
 const BASE = '/games/shoallhell';
-const ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://josephjackman.com,https://www.josephjackman.com,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:5177,http://127.0.0.1:5177,http://localhost:5178,http://127.0.0.1:5178,http://localhost:5180,http://127.0.0.1:5180,http://localhost:4180,http://127.0.0.1:4180,http://localhost:5186,http://127.0.0.1:5186,http://localhost:4186,http://127.0.0.1:4186,http://localhost:5190,http://127.0.0.1:5190,http://localhost:4190,http://127.0.0.1:4190,http://localhost:5192,http://127.0.0.1:5192,http://localhost:4192,http://127.0.0.1:4192,http://localhost:5194,http://127.0.0.1:5194,http://localhost:4194,http://127.0.0.1:4194,http://localhost:5196,http://127.0.0.1:5196,http://localhost:4196,http://127.0.0.1:4196')
+const ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://josephjackman.com,https://www.josephjackman.com,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:5177,http://127.0.0.1:5177,http://localhost:5178,http://127.0.0.1:5178,http://localhost:5180,http://127.0.0.1:5180,http://localhost:4180,http://127.0.0.1:4180,http://localhost:5186,http://127.0.0.1:5186,http://localhost:4186,http://127.0.0.1:4186,http://localhost:5190,http://127.0.0.1:5190,http://localhost:4190,http://127.0.0.1:4190,http://localhost:5192,http://127.0.0.1:5192,http://localhost:4192,http://127.0.0.1:4192,http://localhost:5194,http://127.0.0.1:5194,http://localhost:4194,http://127.0.0.1:4194,http://localhost:5196,http://127.0.0.1:5196,http://localhost:4196,http://127.0.0.1:4196,http://localhost:5198,http://127.0.0.1:5198,http://localhost:4198,http://127.0.0.1:4198')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -61,9 +61,13 @@ const nxProfileName = (id) => `profiles/nx/${id}.json`;
 const sxProfileName = (id) => `profiles/sx/${id}.json`;
 // Wander Lands, josephjackman.com/games/wanderlands/: its own save (avatar, settings, stats); online tables use the room relay.
 const wlProfileName = (id) => `profiles/wl/${id}.json`;
+// Clicker Battle (josephjackman.com/games/clickerbattle/): its own save (stats, settings); 1v1 races use the room relay.
+const cbProfileName = (id) => `profiles/cb/${id}.json`;
 /** the games that use this server; sockets say which one they are (handshake auth.game) */
-const GAMES = new Set(['shoallhell', 'syb', 'bd', 'sak', 'rt', 'sl', 'nx', 'sx', 'wl', 'its']);
-const GAME_NAMES = { shoallhell: 'Shoallhell', syb: 'Smash Your Bros', bd: "Baker's Dozen", sak: "She's A Keeper", rt: 'Relentless Tear', sl: 'Scaredy Loafs', nx: 'Nixies', sx: 'Ski Snowboard Xtreme', wl: 'Wander Lands', its: 'Increment That Soul' };
+const GAMES = new Set(['shoallhell', 'syb', 'bd', 'sak', 'rt', 'sl', 'nx', 'sx', 'wl', 'its', 'cb']);
+const GAME_NAMES = { shoallhell: 'Shoallhell', syb: 'Smash Your Bros', bd: "Baker's Dozen", sak: "She's A Keeper", rt: 'Relentless Tear', sl: 'Scaredy Loafs', nx: 'Nixies', sx: 'Ski Snowboard Xtreme', wl: 'Wander Lands', its: 'Increment That Soul', cb: 'Clicker Battle' };
+/** rooms seat four players unless the game says fewer (Clicker Battle is strictly 1v1) */
+const MAX_SEATS = { cb: 2 };
 
 api.get('/ping', (_req, res) => res.json({ ok: true, name: 'shoallhell' }));
 
@@ -209,6 +213,23 @@ api.put('/sl/profile', requireUser, (req, res) => {
   if (typeof rev === 'number' && doc.profile && rev !== doc.rev) return res.status(409).json({ error: 'Your save changed on another device.', rev: doc.rev, profile: doc.profile, savedAt: doc.savedAt || 0 });
   const next = { rev: doc.rev + 1, profile, savedAt: Date.now() };
   put(slProfileName(req.user.id), next);
+  res.json({ rev: next.rev, savedAt: next.savedAt });
+});
+
+// Clicker Battle: its own save, same revision check, with savedAt so a device that played offline can tell which is newer.
+api.get('/cb/me', requireUser, (req, res) => {
+  const doc = load(cbProfileName(req.user.id), { rev: 0, profile: null, savedAt: 0 });
+  res.json({ user: publicUser(req.user), profile: doc.profile, rev: doc.rev, savedAt: doc.savedAt || 0 });
+});
+
+api.put('/cb/profile', requireUser, (req, res) => {
+  const { profile, rev } = req.body || {};
+  if (!profile || typeof profile !== 'object') return res.status(400).json({ error: 'No profile.' });
+  if (JSON.stringify(profile).length > MAX_PROFILE) return res.status(413).json({ error: 'Save is too large.' });
+  const doc = load(cbProfileName(req.user.id), { rev: 0, profile: null, savedAt: 0 });
+  if (typeof rev === 'number' && doc.profile && rev !== doc.rev) return res.status(409).json({ error: 'Your save changed on another device.', rev: doc.rev, profile: doc.profile, savedAt: doc.savedAt || 0 });
+  const next = { rev: doc.rev + 1, profile, savedAt: Date.now() };
+  put(cbProfileName(req.user.id), next);
   res.json({ rev: next.rev, savedAt: next.savedAt });
 });
 
@@ -595,7 +616,8 @@ io.on('connection', (socket) => {
     if (r.game !== socket.data.game) return ack?.({ error: `That code is a ${GAME_NAMES[r.game] || r.game} lobby. Open ${GAME_NAMES[r.game] || r.game} to join it.` });
     if (r.hostUser === me.id) return ack?.({ error: 'That is your own game.' });
     const seat = r.players.get(me.id);
-    if (!seat && r.players.size >= 4) return ack?.({ error: 'That game is full (four players).' });
+    const cap = MAX_SEATS[r.game] || 4;
+    if (!seat && r.players.size >= cap) return ack?.({ error: `That game is full (${cap === 2 ? 'two' : 'four'} players).` });
     if (socket.data.room !== code) leave(true);
     // a returning player keeps their seat (and the heroes they brought)
     const chars = cleanChars(msg?.chars);
