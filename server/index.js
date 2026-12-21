@@ -63,6 +63,8 @@ const sxProfileName = (id) => `profiles/sx/${id}.json`;
 const wlProfileName = (id) => `profiles/wl/${id}.json`;
 // Clicker Battle (josephjackman.com/games/clickerbattle/): its own save (stats, settings); 1v1 races use the room relay.
 const cbProfileName = (id) => `profiles/cb/${id}.json`;
+// Increment That Soul (josephjackman.com/games/incrementthatsoul/): its own save (five files, sent gzipped); co-op uses the room relay.
+const itsProfileName = (id) => `profiles/its/${id}.json`;
 /** the games that use this server; sockets say which one they are (handshake auth.game) */
 const GAMES = new Set(['shoallhell', 'syb', 'bd', 'sak', 'rt', 'sl', 'nx', 'sx', 'wl', 'its', 'cb']);
 const GAME_NAMES = { shoallhell: 'Shoallhell', syb: 'Smash Your Bros', bd: "Baker's Dozen", sak: "She's A Keeper", rt: 'Relentless Tear', sl: 'Scaredy Loafs', nx: 'Nixies', sx: 'Ski Snowboard Xtreme', wl: 'Wander Lands', its: 'Increment That Soul', cb: 'Clicker Battle' };

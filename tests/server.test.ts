@@ -178,6 +178,28 @@ describe('server', () => {
     expect(sak.profile).toBeNull();
   });
 
+  it('Increment That Soul: its own save with a revision check and savedAt', async () => {
+    const up = await post('/signup', { email: `its${Date.now()}@test.dev`, password: 'password123', name: 'Soul' });
+    const tok = up.data.token as string;
+    expect((await fetch(`${BASE}/api/its/me`)).status).toBe(401);
+    const empty = await fetch(`${BASE}/api/its/me`, { headers: { Authorization: `Bearer ${tok}` } });
+    expect(empty.status).toBe(200);
+    const e = await empty.json();
+    expect(e.profile).toBeNull();
+    expect(e.rev).toBe(0);
+    const saved = await post('/its/profile', { profile: { z: 'abc' }, rev: 0 }, tok, 'PUT');
+    expect(saved.status).toBe(200);
+    expect(saved.data.rev).toBe(1);
+    expect(saved.data.savedAt).toBeGreaterThan(0);
+    const stale = await post('/its/profile', { profile: { z: 'old' }, rev: 0 }, tok, 'PUT');
+    expect(stale.status).toBe(409);
+    expect(stale.data.profile).toEqual({ z: 'abc' });
+    const back = await fetch(`${BASE}/api/its/me`, { headers: { Authorization: `Bearer ${tok}` } }).then((r) => r.json());
+    expect(back.profile).toEqual({ z: 'abc' });
+    const sl = await fetch(`${BASE}/api/sl/me`, { headers: { Authorization: `Bearer ${tok}` } }).then((r) => r.json());
+    expect(sl.profile).toBeNull();
+  });
+
   it('Clicker Battle: its own save with a revision check, and 1v1 rooms that seat only two', async () => {
     const up = await post('/signup', { email: `cb${Date.now()}@test.dev`, password: 'password123', name: 'Platy' });
     const tok = up.data.token as string;
